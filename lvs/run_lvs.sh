@@ -9,6 +9,15 @@
 #         lvs/run_lvs.sh --nonet      reuse xschem/lna_core_parts_lvs.spice as is
 #         lvs/run_lvs.sh --noextract  re-run netgen only on the previous extraction (fast)
 #         lvs/run_lvs.sh --layout F   extract F instead of the LAYOUT_FILE in lvs_config.json
+#         lvs/run_lvs.sh --toplayout C  read cell C out of the layout instead of lna_core_parts
+#
+# The two together check the harness slot cell against the schematic:
+#
+#   lvs/run_lvs.sh --layout gds/slot_11_edited.gds --toplayout slot_11
+#
+# slot_11 is lna_core_parts under an m135 transform plus the routing out to the
+# chipalooza pads, so the layout top cell is slot_11 while the schematic top
+# (TOP_SOURCE) stays lna_core_parts.
 #
 # The sign-off files are the ones lvs_config.json names, same convention as the Chipathon
 # branch -- klayout/lna_core_parts_filled.gds and xschem/lna_core_parts_lvs.spice. Earlier
@@ -28,12 +37,13 @@ export PDK=gf180mcuD
 WORK="$ROOT/lvs/work"
 mkdir -p "$WORK"
 
-NETLIST=yes; EXTRACT=""; GDS=""
+NETLIST=yes; EXTRACT=""; GDS=""; TOPLAYOUT=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --nonet) NETLIST=no ;;
         --noextract) NETLIST=no; EXTRACT="--noextract" ;;
         --layout) shift; GDS="$1" ;;
+        --toplayout) shift; TOPLAYOUT="$1" ;;
         *) echo "unknown option $1"; exit 2 ;;
     esac
     shift
@@ -55,16 +65,24 @@ if [ $NETLIST = yes ]; then
 fi
 
 CONFIG="$ROOT/lvs_config.json"
-if [ -n "$GDS" ]; then
-    # same config, different LAYOUT_FILE -- so the sign-off config is never edited in place
+if [ -n "$GDS" ] || [ -n "$TOPLAYOUT" ]; then
+    # same config, different LAYOUT_FILE / TOP_LAYOUT -- so the sign-off config
+    # is never edited in place.  TOP_LAYOUT is the cell netgen reads out of the
+    # layout;  TOP_SOURCE stays lna_core_parts, which is the schematic top.
+    # They differ when the layout being checked is the harness slot cell,
+    # slot_11, which wraps lna_core_parts plus the routing out to the pads.
     CONFIG="$WORK/lvs_config_override.json"
-    python3 - "$ROOT/lvs_config.json" "$GDS" "$CONFIG" <<'PY' || exit 2
+    python3 - "$ROOT/lvs_config.json" "$GDS" "$TOPLAYOUT" "$CONFIG" <<'PY' || exit 2
 import json, os, sys
 cfg = json.load(open(sys.argv[1]))
-cfg["LAYOUT_FILE"] = os.path.abspath(sys.argv[2])
-json.dump(cfg, open(sys.argv[3], "w"), indent=2)
+if sys.argv[2]:
+    cfg["LAYOUT_FILE"] = os.path.abspath(sys.argv[2])
+if sys.argv[3]:
+    cfg["TOP_LAYOUT"] = sys.argv[3]
+json.dump(cfg, open(sys.argv[4], "w"), indent=2)
 PY
-    echo "layout override: $GDS"
+    [ -n "$GDS" ] && echo "layout override:     $GDS"
+    [ -n "$TOPLAYOUT" ] && echo "top layout override: $TOPLAYOUT"
 fi
 
 cd "$WORK" || exit 2

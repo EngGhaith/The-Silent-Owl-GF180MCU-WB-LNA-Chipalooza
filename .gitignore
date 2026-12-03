@@ -27,3 +27,14 @@ renders/
 
 # full-chip layout, regenerate with klayout/make_lna_top.py -- not part of the submission
 klayout/lna_top.gds
+
+# Chipalooza slot deliverable: ship exactly ONE of slot_11.gds / slot_11.gds.gz.
+# scripts/get_project_gds.sh in the harness treats finding both as an error,
+# not a preference, so the uncompressed working copy and every intermediate
+# stay out of the repository.  gds/slot_11.gds.gz is the file that ships.
+gds/slot_11.gds
+gds/slot_11_edited.gds
+gds/slot_11_rebased.gds
+gds/slot_11_labelled.gds
+gds/*.lyrdb
+integration/*.png

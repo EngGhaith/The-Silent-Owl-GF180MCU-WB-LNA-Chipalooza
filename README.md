@@ -38,6 +38,48 @@ stray rm1 marker, the MIMTM.2 via4 trim). The consequence is that those cells ha
 dialog any more — edit a pre-freeze copy if a pcell parameter has to change.
 
 
+# Chipalooza harness integration
+
+| | path |
+|---|---|
+| **Slot GDS handed to the harness** | [`gds/slot_11.gds.gz`](gds/slot_11.gds.gz) — top cell `slot_11` |
+| How it is built, placed and verified | [`integration/INTEGRATION.md`](integration/INTEGRATION.md) |
+| Slot wrapper pin positions | [`integration/pins.txt`](integration/pins.txt) |
+
+[`gf180mcu_ocd_chipalooza`](https://github.com/RTimothyEdwards/gf180mcu_ocd_chipalooza) assigns
+us **slot 10 and slot 11** and pulls this repository in as `s11_source`. Of its fourteen build
+steps exactly one is ours — step 8, `make projects-gds`, which looks for `slot_<N>.gds` or
+`slot_<N>.gds.gz` holding a top cell of the same name, in `final/gds/` or `gds/`.
+
+Ship **one** of the two forms: finding both in a directory is an error in the harness script,
+not a preference. We ship the compressed one (13.6 MB rather than 88 MB); the uncompressed
+working copy is in `.gitignore`.
+
+The layout is `klayout/lna_core_parts_filled.gds` flipped horizontally and rotated +90°
+(one mirror at the 135° axis, `m135`), with the pad routing added on top, translated so that the
+cell origin is the lower-left corner of the slot 11 wrapper — where `getcell` anchors it. That
+puts `rf_out_pad` on the left edge and `rf_in_pad` on the top edge, the two nearest chip edges,
+since slot 10 is the top-left slot.
+
+The block is 1270.70 × 1110.66 µm at `(1.24, -186.30)-(1271.94, 924.36)` in slot coordinates:
+all of slot 11, all of slot 10, 98.64 µm above slot 10 (frame area, stopping 1.24 µm short of the
+frame boundary), and the top 186.01 µm of the shared slot 12. Same-layer clearance to
+`chipalooza_frame` is 2.00 µm on metal3, 4.60 on metal4 and 5.00 on metal5; on metal2 the block
+deliberately abuts the frame's top-edge pads, which is how `rf_in` and `vss` connect.
+
+| verification | result |
+|---|---|
+| LVS, `slot_11` vs the Chipalooza schematic | **match uniquely** — 21 devices / 13 nets |
+| LVS, core only (`E2_lna_core_parts`) | **match uniquely** — 21 devices / 13 nets |
+| KLayout DRC on `slot_11` | **0 violations**, 757 rules |
+| KLayout DRC, whole chip, attributable to us | **0** of 1190 |
+| PCell proxies | 0 |
+
+Supply taps land on `vdd_5v0` and `vss_5v0` in all three slots. Note that the `vss_5v0` taps are
+M5 islands tied down through ~11900 via4 to M4 `vss`, because this grid carries vss on M1/M2/M4
+and vdd on M3/M5 — a same-layer label check will call them unlabelled, wrongly.
+
+
 # Papers about LNA
 
 | Title | Technology | Architecture | Gain | NF | BW | IIP3 | Power | Supply | Area | Reference | Notes | S11 | S22 |
