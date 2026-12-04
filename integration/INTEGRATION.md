@@ -119,23 +119,40 @@ vss, and four at x 354.00 .. 401.48 carrying the RF input.
 
 ## Port labels
 
-`integration/add_port_labels.py` puts the seven schematic ports on metal
-that `slot_11` itself owns:
-
-| port | layer | at |
-|---|---|---|
-| `rf_in_pad` | M5 | (377.740, 900.027) |
-| `rf_out_pad` | M5 | (23.720, 171.775) |
-| `vdd` | M3 | (23.200, 113.700) |
-| `vss` | M2 | (188.430, 904.027) |
-| `vbias_cg` | M3 | (9.240, 778.850) |
-| `vbias_cs` | M1 | (9.240, -72.150) |
-| `vbias_cas` | M2 | (3.740, 427.160) |
+`integration/add_port_labels.py` puts the seven schematic ports -- `rf_in_pad`,
+`rf_out_pad`, `vdd`, `vss`, `vbias_cg`, `vbias_cs`, `vbias_cas` -- on metal
+that `slot_11` itself owns. `integration/labels.py` lists where they ended up
+in any given file; the positions moved when the pads were swapped, so read
+them from the file rather than from a table here.
 
 Without these, LVS against `slot_11` reports *"Top level cell failed pin
 matching"* -- not a defect, just magic extracting a top cell with no ports
 because every label lived one level down in the core. The core-only run
 passed throughout.
+
+The script also drops a port label that no longer sits on metal. Editing the
+pad routing can pull the metal out from under a label placed earlier; the
+label then survives as a top-level port wired to nothing, and LVS reports the
+real net as having no pin while an orphan port goes unmatched. A pad swap did
+exactly that to `vdd`.
+
+## Fill
+
+The slot GDS carries **no dummy fill**, by instruction --
+[sscs-chipathon-2026#202](https://github.com/sscs-ose/sscs-chipathon-2026/issues/202)
+asks projects to remove dummy layers and leave them to chip level, because
+dummy layers are real mask layers and project-level fill has caused shorts at
+integration. What it carries instead is keep-out markers:
+
+| marker | GDS | blocks | coverage | covers |
+|---|---|---|---|---|
+| `IND_MK` | 151/5 | COMP + Poly2, 3 um | 34.4% | coils, every transistor **with its guard ring**, signal-path MIM caps |
+| `OTP_MK` | 173/5 | metal, 6 um (`DM.8`) | 83.5% | the block |
+
+Not blocked, deliberately: the RF lines and the eight bias-decoupling MIM
+caps. See the Fill section of the top-level `README.md` for why `IND_MK`
+rather than `NDMY` or `RES_MK`, how the guard ring is found without a
+`GUARD_RING_MK`, and which MIMs are decoupling.
 
 ## Verification
 
@@ -146,9 +163,32 @@ passed throughout.
 | KLayout DRC on `slot_11` | **SUCCESS -- 0 violations**, 757 rules |
 | KLayout DRC, whole chip, attributable to us | **0** of 1190 (the rest are the harness's padframe and I/O cells) |
 | pcell proxies | 0 |
+| top cells | 1 |
+| dummy fill present | none, on any layer |
 | rebase census | 36 layers, 0 differences |
 
+The DRC run is `decks=all,-density,-dummy_comp`. Both exclusions are
+deliberate: `density` and `DCF.1a` are **die-level fill-coverage** rules and
+an unfilled block is supposed to fail them -- chip-level fill is what
+satisfies them. With `dummy_comp` enabled the file reports `DCF.1a` over most
+of its area, which is the correct result for what we ship, not a defect.
+
 ```bash
+# build the deliverable: unfilled layout -> keep-out markers -> ship
+python3 integration/shape_otp.py       <unfilled.gds> <out.gds> <top> --mode island --clear 0.5 --replace
+python3 integration/add_ind_blockers.py <in.gds> <out.gds> <top> --grow 1.0
+python3 integration/check_blockers.py  <out.gds> <top>     # DCF.11a/12, DPF.11/14/19, DM.8
+python3 integration/otp_devices.py     <out.gds> <top>     # is O.PL.ORT reachable?
+python3 integration/guard_ring.py      <in.gds>  <top>     # pick --ring
+python3 integration/find_mims.py       <in.gds>  <top>     # MIM plates, per net
+python3 integration/inventory.py --top <top> <gds>...      # marker and fill coverage
+python3 integration/tops.py            <gds>...            # stray top cells
+
+# trials only -- these outputs are NOT shipped
+klayout -b -r integration/fill/fill_all.rb -rd input=<in.gds> -rd output=<out.gds>
+python3 lvs/make_dummy_fill.py         <in.gds> <out.gds>
+python3 integration/render_markers.py  <gds> <top> out.png [--window X0 Y0 X1 Y1]
+
 python3 integration/rebase_slot11.py  <in.gds> <out.gds>
 python3 integration/add_port_labels.py <in.gds> <out.gds>
 python3 integration/clearance.py       gds/slot_11.gds <chipalooza_top>
