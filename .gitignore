@@ -38,3 +38,5 @@ gds/slot_11_rebased.gds
 gds/slot_11_labelled.gds
 gds/*.lyrdb
 integration/*.png
+gds/slot_11_new.gds
+gds/slot_11_fixed.gds

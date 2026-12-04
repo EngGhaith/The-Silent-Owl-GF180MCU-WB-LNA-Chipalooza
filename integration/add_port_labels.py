@@ -51,6 +51,37 @@ for a, v, b in (("m1", "v1", "m2"), ("m2", "v2", "m3"), ("m3", "v3", "m4"), ("m4
 print("extracting ...")
 l2n.extract_netlist()
 
+# Drop any port label slot_11 owns that no longer sits on metal.  Editing the
+# pad routing can pull the metal out from under a label placed earlier;  the
+# label then survives as a top-level port wired to nothing, and LVS reports
+# the real net as having no pin while an orphan port goes unmatched.  That is
+# exactly what a pad swap did here to vdd.
+dropped = []
+keep = set()
+for nm, num in NUM.items():
+    lt = ly.find_layer(num, 10)
+    li = ly.find_layer(num, 0)
+    if lt is None or li is None:
+        continue
+    metal = kdb.Region(top.begin_shapes_rec(li))
+    metal.merge()
+    for s in list(top.shapes(lt).each()):
+        if not s.is_text() or s.text.string not in WANT:
+            continue
+        x, y = s.text.x, s.text.y
+        if metal.interacting(kdb.Region(kdb.Box(x - 1, y - 1, x + 1, y + 1))).is_empty():
+            dropped.append((s.text.string, nm, x * dbu, y * dbu))
+            top.shapes(lt).erase(s)
+        else:
+            keep.add(s.text.string)
+for name, nm, x, y in dropped:
+    print("   dropped orphaned %-11s label on %s at (%9.3f,%9.3f)" % (name, nm, x, y))
+if keep:
+    print("   already labelled on metal: %s" % ", ".join(sorted(keep)))
+WANT = [w for w in WANT if w not in keep]
+if not WANT:
+    print("   nothing to place")
+
 # where each wanted net currently has a label (inside the core)
 seed = {}
 for nm, num in NUM.items():

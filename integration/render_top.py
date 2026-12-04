@@ -17,7 +17,7 @@ args = sys.argv[3:]
 
 # slot_11 cell origin in top-level coordinates, from get_project_gds.sh
 ANCHOR = (375.76, 3820.65)
-BLOCK = (85.000, -241.300, 1165.000, 867.700)      # slot coordinates
+BLOCK = (1.240, -186.300, 1271.940, 924.355)       # slot coordinates
 blk = (BLOCK[0] + ANCHOR[0], BLOCK[1] + ANCHOR[1],
        BLOCK[2] + ANCHOR[0], BLOCK[3] + ANCHOR[1])
 
