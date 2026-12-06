@@ -142,9 +142,14 @@ deliberately abuts the frame's top-edge pads, which is how `rf_in` and `vss` con
 | KLayout DRC, whole chip, attributable to us | **0** of 1190 |
 | PCell proxies | 0 |
 
-Supply taps land on `vdd_5v0` and `vss_5v0` in all three slots. Note that the `vss_5v0` taps are
-M5 islands tied down through ~11900 via4 to M4 `vss`, because this grid carries vss on M1/M2/M4
-and vdd on M3/M5 — a same-layer label check will call them unlabelled, wrongly.
+Supply taps land on `vdd_5v0` and `vss_5v0` in **slots 10 and 11**. Slot 12 is shared with another
+project and carries no supply connection: its three right-edge via stacks — two on `vdd`, one on
+`vss` — were removed by `integration/remove_slot12_stubs.py`. Nothing above y = 0 changed, proven
+by a per-layer XOR of 0.000 µm² on all twelve drawn layers.
+
+Note that the `vss_5v0` taps are M5 islands tied down through ~11900 via4 to M4 `vss`, because this
+grid carries vss on M1/M2/M4 and vdd on M3/M5 — a same-layer label check will call them unlabelled,
+wrongly.
 
 
 # Papers about LNA

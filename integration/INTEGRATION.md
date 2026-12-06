@@ -106,8 +106,23 @@ applies.
 
 | | slot 10 | slot 11 | slot 12 |
 |---|---|---|---|
-| `vdd_5v0` | vdd | vdd | vdd |
-| `vss_5v0` | vss | vss | vss |
+| `vdd_5v0` | vdd | vdd | -- |
+| `vss_5v0` | vss | vss | -- |
+
+**Slot 12 carries no supply connection.** The block reaches the frame's
+right-edge pins through nine identical via stacks, three per slot, each one
+instance of the cell `NP_via_dev$2`: a 153.72 x 30 um metal1-to-metal5 stack
+with ~11856 vias on each of via1..via4, plus a 5.02 um metal5 tail drawn in
+`slot_11` that carries it out to the block edge at x 1271.94, and a 5 um tab
+on the other side bridging the PG grid edge at x 1108.20.
+
+Slot 12 is shared with another project, so its three stacks were removed --
+two on `vdd`, one on `vss` -- by `integration/remove_slot12_stubs.py`. The
+cell itself must not be edited: it is placed nine times, so erasing a shape
+inside it would cut the slot 10 and slot 11 stacks as well. The script
+deletes three *instances* and the ten top-cell pieces belonging to them.
+Verified by a per-layer XOR restricted to y > 0: **0.000 um2 on all twelve
+drawn layers**, so the grid and the other six stacks are untouched.
 
 Each `vss_5v0` tap is an M5 island with ~11900 via4 down to M4 `vss`. That
 is correct for this grid -- M1/M2/M4 carry vss and M3/M5 carry vdd -- but it

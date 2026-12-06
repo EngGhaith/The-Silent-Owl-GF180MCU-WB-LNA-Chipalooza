@@ -33,7 +33,9 @@ klayout/lna_top.gds
 # not a preference, so the uncompressed working copy and every intermediate
 # stay out of the repository.  gds/slot_11.gds.gz is the file that ships.
 gds/*.gds
+gds/*.gds.gz
 !gds/slot_11.gds.gz
 gds/*.lyrdb
 integration/*.png
 *.log
+integration/MESSAGE_TO_TIM.md
