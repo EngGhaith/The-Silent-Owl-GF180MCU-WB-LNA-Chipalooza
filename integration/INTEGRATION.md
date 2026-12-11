@@ -132,6 +132,25 @@ not floating; check the via chain, not the labels.
 On the top edge the block lands on ten frame boundary pads: six carrying
 vss, and four at x 354.00 .. 401.48 carrying the RF input.
 
+### Zero-area shapes
+
+The block carried exactly two, both zero-**width** boxes 0.000 x 7.000 um in
+`NP_E2_lna_core_cs__LD2`: 201/0 at (90.000, 1.000) and 202/0 at
+(90.000, -8.000). 201/0 and 202/0 are the openEMS simulation ports of the
+coils, so these were a degenerate leftover of LD2's port rather than drawn
+layout, and `integration/drop_zero_area.py` removes them. The other four
+shapes on those layers are real ports (4.8 x 26 um on `NP_E2_LEQ_MAIN_RECT4`,
+188 x 26 um on `NP_E2_lna_core_cg__L1`) and stay.
+
+A scan of all 30 layers and all 6130 cells found none anywhere else -- nothing
+on COMP, poly2, any metal, via, marker or label layer. The removal takes the
+raw GDS stream from 92 335 512 to 92 335 384 bytes, which is exactly the two
+`BOUNDARY` records, and leaves the per-layer XOR empty on all 30 layers.
+
+Note on file size: compress with `gzip -9`. KLayout's own `.gz` writer uses a
+weaker level and produces a file ~870 kB smaller than the deliverable, which
+looks like lost geometry and is not.
+
 ## Port labels
 
 `integration/add_port_labels.py` puts the seven schematic ports -- `rf_in_pad`,
@@ -180,6 +199,7 @@ rather than `NDMY` or `RES_MK`, how the guard ring is found without a
 | pcell proxies | 0 |
 | top cells | 1 |
 | dummy fill present | none, on any layer |
+| zero-area shapes | none -- two zero-width openEMS port boxes removed, see below |
 | rebase census | 36 layers, 0 differences |
 
 The DRC run is `decks=all,-density,-dummy_comp`. Both exclusions are
@@ -203,6 +223,7 @@ python3 integration/tops.py            <gds>...            # stray top cells
 klayout -b -r integration/fill/fill_all.rb -rd input=<in.gds> -rd output=<out.gds>
 python3 lvs/make_dummy_fill.py         <in.gds> <out.gds>
 python3 integration/render_markers.py  <gds> <top> out.png [--window X0 Y0 X1 Y1]
+python3 integration/drop_zero_area.py  <in.gds> <out.gds> <top> --all   # zero-area shapes
 
 python3 integration/rebase_slot11.py  <in.gds> <out.gds>
 python3 integration/add_port_labels.py <in.gds> <out.gds>
